@@ -1,0 +1,43 @@
+name: Publish letter
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set the letter text
+        env:
+          LETTER_BODY: ${{ secrets.LETTER_BODY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          index = Path("site/index.html")
+          template = index.read_text()
+          body = os.environ["LETTER_BODY"].strip()
+          if not body or template.count("{{LETTER_BODY}}") != 1:
+              raise SystemExit("Missing letter or template placeholder")
+          index.write_text(template.replace("{{LETTER_BODY}}", body))
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
